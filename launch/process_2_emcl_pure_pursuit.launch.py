@@ -3,7 +3,8 @@ import os
 
 from launch import LaunchDescription
 from launch.substitutions import PathJoinSubstitution
-from launch.actions import ExecuteProcess
+from launch.actions import DeclareLaunchArgument, ExecuteProcess
+from launch.conditions import IfCondition
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -27,6 +28,22 @@ def generate_launch_description():
     file_path = os.path.expanduser('~/ros2_ws/src/arcanain_simulator/urdf/mobile_robot.urdf.xml')
 
     use_sim_time = LaunchConfiguration('use_sim_time', default='true')
+    gnss_reset = LaunchConfiguration('gnss_reset')
+    hardware = LaunchConfiguration('hardware')
+    path_file = LaunchConfiguration('path_file')
+    launch_args = [
+        DeclareLaunchArgument(
+            'gnss_reset', default_value='true',
+            description='RTK fixed のときに、ずれた自己位置を直すノード（emcl2）を起動するか'),
+        DeclareLaunchArgument(
+            'hardware', default_value='true',
+            description='LiDAR・ODrive のドライバを起動するか（false は bag 再生での検証用）'),
+        DeclareLaunchArgument(
+            'path_file',
+            default_value=os.path.expanduser(
+                '~/ros2_ws/src/path_smoother/path/tskuba1129_emcl.csv'),
+            description='pure pursuit が追う経路の CSV'),
+    ]
 
     with open(file_path, 'r') as file:
         robot_description = file.read()
@@ -39,7 +56,8 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(lidar_dir, 'launch', 'sllidar_s2_launch.py')
         ),
-        launch_arguments={'use_sim_time': use_sim_time}.items()
+        launch_arguments={'use_sim_time': use_sim_time}.items(),
+        condition=IfCondition(hardware),
     )
 
     perception_obstacle_node = Node(
@@ -53,7 +71,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(emcl_dir, 'launch', 'emcl2_origin.py')
         ),
-        launch_arguments={'use_sim_time': use_sim_time}.items()
+        launch_arguments={'use_sim_time': use_sim_time, 'gnss_reset': gnss_reset}.items()
     )
 
     rviz_node = Node(
@@ -96,15 +114,14 @@ def generate_launch_description():
         package=odrive_package,
         executable='control_odrive_and_odom_pub',
         output="screen",
+        condition=IfCondition(hardware),
     )
 
     path_publisher_node = Node(
         package='path_smoother',
         executable='path_publisher',
         output="screen",
-        parameters=[{'path_file': os.path.expanduser(
-            '~/ros2_ws/src/path_smoother/path/tskuba1129_emcl.csv'
-        )}],
+        parameters=[{'path_file': path_file}],
     )
     
     path_smoother_node = Node(
@@ -166,4 +183,4 @@ def generate_launch_description():
         pure_pursuit_planner_node,
     ]
 
-    return LaunchDescription(nodes)
+    return LaunchDescription(launch_args + nodes)
