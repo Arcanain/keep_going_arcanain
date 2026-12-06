@@ -3,7 +3,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -116,6 +116,20 @@ def generate_launch_description():
         parameters=[{'path_file': LaunchConfiguration('path_file')}],
     )
 
+    # decision_controller（別に起動されていて、process をまたいで動き続ける）の
+    # 障害物での停止時間を無限にする。process 1〜3 では設定しないので 40 秒のまま。
+    # ros2 param set は設定に失敗しても終了コード 0 を返すので、param get で値を確かめる。
+    set_infinite_wait = ExecuteProcess(
+        cmd=['bash', '-c',
+             'for i in $(seq 1 30); do '
+             'ros2 param set /decision_control_node obstacle_stop_duration .inf; '
+             'if ros2 param get /decision_control_node obstacle_stop_duration 2>/dev/null | grep -q inf; then '
+             'echo "[process_4] obstacle_stop_duration = inf"; exit 0; fi; '
+             'sleep 1; done; '
+             'echo "[process_4] ERROR: obstacle_stop_duration を inf にできませんでした" >&2; exit 1'],
+        output='screen',
+    )
+
     nodes = [
         path_file_arg,
         dummy_node,
@@ -130,6 +144,7 @@ def generate_launch_description():
         odometry_pub_node,
         waypoint_pub_node,
         pure_pursuit_planner_node,
+        set_infinite_wait,
     ]
 
     return LaunchDescription(nodes)
