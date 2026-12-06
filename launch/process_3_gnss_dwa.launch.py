@@ -128,10 +128,28 @@ def generate_launch_description():
         parameters=[{'path_file': path_csv}],
     )
 
+    sound_dir = get_package_share_directory('auto_sound')
+    sound_launch = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(sound_dir, 'launch', 'auto_sound_launch.py')
+            ),
+            launch_arguments={'use_sim_time': use_sim_time}.items()
+        )
+
+    ai_dir = get_package_share_directory('arcanain_depthai_ros2')
+    ippei_launch = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(ai_dir, 'launch', 'inference.launch.py')
+            ),
+            launch_arguments={'use_sim_time': use_sim_time}.items()
+        )    
+
 
     nodes = [
         dummy_node,
         filter_launch,
+        sound_launch,
+        ippei_launch,
         rviz_node,
         robot_description_rviz_node,
         joint_state_publisher_rviz_node,
