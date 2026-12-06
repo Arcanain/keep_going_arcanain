@@ -118,7 +118,7 @@ def generate_launch_description():
 
     # path_smoother/waypoint_pubに渡すCSVのパス
     path_csv = os.path.expanduser(
-        '~/ros2_ws/src/path_smoother/path/tsukuba_path_2026/tsukuba_1004_gnss_02.csv'
+        '~/ros2_ws/src/path_smoother/path/tsukuba_1205_gnss_02_new.csv'
     )
 
     waypoint_pub_node = Node(
